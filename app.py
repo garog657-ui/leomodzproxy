@@ -110,7 +110,186 @@ AI_MEMORY_LIMIT = 50
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_ADMIN_ID = os.environ.get("TELEGRAM_ADMIN_ID", "")
+import os
+import re
+import json
+import gzip
+import hashlib
+import base64
+import requests
+import string
+import random
+import threading
+import time
+from flask import Flask, request, Response, jsonify, session, redirect, url_for, render_template_string
+from datetime import datetime, timedelta
+from functools import wraps
+import socket
+import hashlib as _hashlib
+import secrets
+from werkzeug.security import generate_password_hash, check_password_hash
+from collections import defaultdict
+import time as _time
+import urllib.request
+import urllib.parse
+import uuid
+from collections import deque
+import subprocess
+
+app = Flask(__name__)
+
+battery_queue = deque()
+battery_results = {}
+app.secret_key = os.environ.get("SECRET_KEY", os.urandom(32).hex())
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SECURE=True,
+    SESSION_COOKIE_SAMESITE='Lax',
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+    MAX_CONTENT_LENGTH=2 * 1024 * 1024,
+)
+
+# ==================== ШИФРОВАНИЕ (БЕЗ ВНЕШНИХ БИБЛИОТЕК) ====================
+_SECRET_KEY_STR = os.environ.get(
+    "DATA_ENCRYPTION_KEY",
+     "TIGRAN_DEFAULT_SECRET_KEY_2026")
+_SECRET_KEY_BYTES = _SECRET_KEY_STR.encode('utf-8')
+
+
+def enc(data_str):
+    """Шифрует строку в Base64 с помощью XOR и хеша ключа."""
+    try:
+        data_bytes = data_str.encode('utf-8')
+        key_hash = hashlib.sha256(_SECRET_KEY_BYTES).digest()
+        encrypted = bytes(b ^ key_hash[i % len(key_hash)]
+                          for i, b in enumerate(data_bytes))
+        return base64.b64encode(encrypted).decode('utf-8')
+    except Exception:
+        return ""
+
+
+def dec(enc_str):
+    """Расшифровывает строку из Base64."""
+    try:
+        encrypted = base64.b64decode(enc_str.encode('utf-8'))
+        key_hash = hashlib.sha256(_SECRET_KEY_BYTES).digest()
+        decrypted = bytes(b ^ key_hash[i % len(key_hash)]
+                          for i, b in enumerate(encrypted))
+        return decrypted.decode('utf-8')
+    except Exception:
+        return ""
+
+
+@app.after_request
+def add_security_headers(resp):
+    resp.headers['X-Content-Type-Options'] = 'nosniff'
+    resp.headers['X-Frame-Options'] = 'SAMEORIGIN'
+    resp.headers['X-XSS-Protection'] = '1; mode=block'
+    resp.headers['Referrer-Policy'] = 'no-referrer'
+    resp.headers['Permissions-Policy'] = 'geolocation=(), microphone=(self), camera=()'
+    return resp
+
+
+# ==================== CONFIG ====================
+TARGET_BASE_URL = "https://dl.bs.freefiremobile.com/live/ABHotUpdates/"
+VER_PHP_URL = "https://version.ggwhitehawk.com/live/ver.php"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PORT = int(os.environ.get('PORT', 10000))
+ADMIN_USER = "TIGRANMDZ"
+
+# ⚠️ ПАРОЛЬ: TigranSecurePass2026! (можешь поменять)
+ADMIN_PASS = "TigranSecurePass2026!"
+
+_saved_pass = None
+try:
+    _pass_file_path = os.path.join(BASE_DIR, "admin_pass.txt")
+    if os.path.exists(_pass_file_path):
+        with open(_pass_file_path, 'r', encoding='utf-8') as _f:
+            _saved_pass = _f.read().strip()
+except Exception:
+    pass
+ADMIN_PASS_HASH = _saved_pass if _saved_pass else generate_password_hash(
+    ADMIN_PASS)
+TRUST_PROXY = os.environ.get("TRUST_PROXY", "1") == "1"
+MAX_LOGIN_ATTEMPTS = 5
+LOGIN_LOCKOUT_SECONDS = 900
+AI_RATE_LIMIT = 60
+_login_attempts = defaultdict(list)
+_ai_requests = defaultdict(list)
+_ai_memory = defaultdict(list)
+AI_MEMORY_LIMIT = 50
+
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_ADMIN_ID = os.environ.get("TELEGRAM_ADMIN_ID", "8843134909").strip()
+TELEGRAM_OWNER_ID = os.environ.get("TELEGRAM_OWNER_ID", TELEGRAM_ADMIN_ID).strip()
+
+def _parse_tg_ids(raw_value):
+    ids = set()
+    for part in str(raw_value).split(","):
+        part = part.strip()
+        if part.isdigit():
+            ids.add(int(part))
+    return ids
+
+# Твой друг Ms Bhai (ID 1344802584) всегда будет суперадмином
+TELEGRAM_SUPER_ADMIN_IDS = _parse_tg_ids(
+    os.environ.get("TELEGRAM_SUPER_ADMIN_ID", "1344802584")
+)
+
+ADMIN_IDS = _parse_tg_ids(TELEGRAM_ADMIN_ID)
+if TELEGRAM_OWNER_ID.isdigit():
+    ADMIN_IDS.add(int(TELEGRAM_OWNER_ID))
+ADMIN_IDS.update(TELEGRAM_SUPER_ADMIN_IDS)
+
 _tg_last_update_id = 0
+
+def is_owner(user_id):
+    try:
+        return str(int(user_id)).strip() == TELEGRAM_OWNER_ID
+    except Exception:
+        return False
+
+def is_super_admin(user_id):
+    try:
+        uid = int(user_id)
+    except Exception:
+        return False
+    return is_owner(uid) or uid in TELEGRAM_SUPER_ADMIN_IDS or uid in ADMIN_IDS
+
+FAVORITES_ADDED_MSG = (
+    "By updating the artificial intelligence, a function to add to favorites "
+    "has been added. This means that now, every time I change files/projects "
+    "and update, you will always remain in super admins, which is the same as "
+    "being an owner."
+)
+
+def sync_persistent_admins():
+    try:
+        admin_file = ADMIN_FILE if "ADMIN_FILE" in globals() else os.path.join(BASE_DIR, "admins.json")
+        data = []
+        if os.path.exists(admin_file):
+            with open(admin_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        if isinstance(data, dict):
+            lst = data.get("admins", [])
+        elif isinstance(data, list):
+            lst = data
+        else:
+            lst = []
+        changed = False
+        existing_str = [str(x) for x in lst]
+        for uid in ADMIN_IDS:
+            if str(uid) not in existing_str:
+                lst.append(uid)
+                changed = True
+        if changed:
+            out = {"admins": lst} if isinstance(data, dict) else lst
+            with open(admin_file, "w", encoding="utf-8") as f:
+                json.dump(out, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print("[sync_persistent_admins] error:", e)
+
 
 
 # ==================== BATTERY SPOOFER ====================
@@ -234,7 +413,6 @@ DEFAULT_UI_CONFIG = {
     "mem_telekill_v2": "Telekill V2 [Test]",
     "mem_fly_air": "Fly Air [Test]",
 }
-
 
 def load_ui_config():
     if not os.path.exists(UI_CONFIG_FILE):
