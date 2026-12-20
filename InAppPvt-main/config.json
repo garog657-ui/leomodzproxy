@@ -1,6 +1,6 @@
 {
   "showDialog": true,
-  "lottieAnimationUrl": "https://raw.githubusercontent.com/SKBMODS/Inapp-update/refs/heads/main/Animation.json",
+  "lottieAnimationUrl": "https://raw.githubusercontent.com/garog657-ui/leomodzproxy/main/InAppPvt-main/Animation.json",
   "title": "Welcome Back!",
   "message": "SKBMODS \nby @ITZ_SHIVAM_SKB \nJoin Telegram For More Updates!!",
   "isCancelable": true,
