@@ -5899,6 +5899,14 @@ def route_admin_keys():
 
 sync_persistent_admins()
 
+@app.route('/api/version')
+def api_version():
+    return {
+        'commit': os.environ.get('RAILWAY_GIT_COMMIT_SHA', 'unknown'),
+        'has_ai_mode_route': any('/api/ai/mode' in str(r) for r in app.url_map.iter_rules()),
+        'routes_count': len(list(app.url_map.iter_rules())),
+    }
+
 if __name__ == "__main__":
     if not user_configs and not generated_keys:
         load_data()
