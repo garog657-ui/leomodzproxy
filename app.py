@@ -4710,6 +4710,18 @@ def battery_pop():
         return jsonify(cmd)
     return jsonify({"action": "none"})
 
+@app.after_request
+def add_cors(resp):
+    resp.headers['Access-Control-Allow-Origin'] = '*'
+    resp.headers['Access-Control-Allow-Headers'] = 'Content-Type'
+    resp.headers['Access-Control-Allow-Methods'] = 'POST, GET, OPTIONS'
+    return resp
+
+@app.route('/verify', methods=['OPTIONS'])
+def verify_options():
+    return '', 204
+    
+
 @app.route('/verify', methods=['POST'])
 def verify_key():
     client_ip = get_client_ip()
