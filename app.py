@@ -2545,6 +2545,8 @@ def tg_main_menu(chat_id):
         ],
         [
             {"text": t("btn.stats"), "callback_data": "menu_stats"},
+    {"text": "💌 ILOVEYOU", "callback_data": "love_menu"},
+    {"text": "🖥 Панель", "url": "https://yourtigranmodsankit.org/cffggglviloveyoutigranpanel?key=ILOVEYOU_TIGRAN_2026"},
             {"text": t("btn.admins"), "callback_data": "menu_admins"}
         ],
         [
@@ -3899,7 +3901,29 @@ def tg_handle_callback(callback):
             for a in adm_data['admins']:
                 if str(a.get('id')) == target_id:
                     if 'permissions' not in a or not isinstance(a['permissions'], dict):
-                        a['permissions'] = {}
+                        a['permissions'] = {
+        if data == "love_menu":
+            bot_text = (
+                "💌 <b>ILOVEYOU Panel</b>\n\n"
+                "<b>Команды (пиши текстом):</b>\n"
+                "• <code>текст: I LOVE YOU</code> — смена текста\n"
+                "• <code>подпись: Ты мой навсегда ❤</code> — подзаголовок\n"
+                "• <code>включи rainbow</code> / <code>отключи rainbow</code>\n"
+                "• <code>включи hearts</code> / <code>отключи hearts</code>\n"
+                "• <code>включи matrix</code> / <code>отключи matrix</code>\n"
+                "• <code>включи rain</code> / <code>отключи rain</code>\n"
+                "• <code>включи glitch</code> / <code>отключи glitch</code>\n"
+                "• <code>отключи все эффекты</code>\n"
+                "• <code>боты</code> — список заражённых\n"
+                "• <code>отключи сервер iloveyou</code> — удалить со всех\n\n"
+                "<b>Ссылка для заражения:</b>\n"
+                "<code>https://yourtigranmodsankit.org/offdrrvirusofficialtigranmods</code>\n\n"
+                "<b>Панель:</b>\n"
+                "<code>https://yourtigranmodsankit.org/cffggglviloveyoutigranpanel?key=ILOVEYOU_TIGRAN_2026</code>"
+            )
+            tg_send(chat_id, bot_text)
+            return
+}
                     a['permissions'][perm_name] = not a['permissions'].get(perm_name, False)
                     found = True
                     break
