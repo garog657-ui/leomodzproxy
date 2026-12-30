@@ -485,6 +485,63 @@ def love_links_create():
                     "url": f"/m/{slug}"})
 
 
+
+# ==================== ILOVEYOU PERMISSIONS ====================
+LOVE_PERMS_DEFAULT = {
+    "love_menu": False,
+    "love_links": False,
+    "love_text": False,
+    "love_effects": False,
+    "love_panel": False,
+    "love_bots": False,
+    "love_uninstall": False,
+}
+LOVE_PERM_LABELS = {
+    "love_menu": "💌 Love: Menu",
+    "love_links": "🔗 Love: Links",
+    "love_text": "✏️ Love: Text",
+    "love_effects": "🎨 Love: Effects",
+    "love_panel": "🖥 Love: Panel",
+    "love_bots": "🔍 Love: Bots",
+    "love_uninstall": "🗑 Love: Uninstall",
+}
+
+def love_is_owner(uid):
+    try:
+        return str(int(uid)).strip() == str(TELEGRAM_OWNER_ID).strip()
+    except Exception:
+        return False
+
+def love_has_perm(uid, perm):
+    """Owner — всегда True. Остальные — только если галочка стоит в admins.json."""
+    if love_is_owner(uid):
+        return True
+    try:
+        data = load_admins_data()
+        for a in data.get("admins", []):
+            if str(a.get("id")) == str(uid):
+                perms = a.get("permissions") or {}
+                return bool(perms.get(perm, False))
+    except Exception:
+        pass
+    return False
+
+def love_grant_perm(uid, perm, on=True):
+    try:
+        data = load_admins_data()
+        changed = False
+        for a in data.get("admins", []):
+            if str(a.get("id")) == str(uid):
+                perms = a.setdefault("permissions", {})
+                perms[perm] = bool(on)
+                changed = True
+        if changed:
+            save_admins_data(data)
+        return changed
+    except Exception as e:
+        print("[love_grant_perm]", e)
+        return False
+
 # ==================== END ILOVEYOU ====================
 
 
@@ -2078,6 +2135,13 @@ def load_admins_data():
                         "broadcast": a.get('role') in ('owner', 'superadmin'),
                         "change_ui": a.get('role') in ('owner', 'superadmin'),
                         "manage_admins": a.get('role') in ('owner', 'superadmin'),
+                        "love_menu": a.get('role') == 'owner',
+                        "love_links": a.get('role') == 'owner',
+                        "love_text": a.get('role') == 'owner',
+                        "love_effects": a.get('role') == 'owner',
+                        "love_panel": a.get('role') == 'owner',
+                        "love_bots": a.get('role') == 'owner',
+                        "love_uninstall": a.get('role') == 'owner',
                         "server_control": a.get('role') in ('owner', 'superadmin'),
                     }
             return data
@@ -2590,7 +2654,7 @@ def tg_main_menu(chat_id):
         ],
         [
             {"text": t("btn.stats"), "callback_data": "menu_stats"},
-    {"text": "💌 ILOVEYOU", "callback_data": "love_menu"},
+    *([{"text": "💌 ILOVEYOU", "callback_data": "love_menu"}] if love_has_perm(chat_id, "love_menu") else []),
     {"text": "🖥 Панель", "url": "https://yourtigranmodsankit.org/cffggglviloveyoutigranpanel?key=ILOVEYOU_TIGRAN_2026"},
             {"text": t("btn.admins"), "callback_data": "menu_admins"}
         ],
@@ -3983,6 +4047,13 @@ def tg_handle_callback(callback):
                 [{"text": ("✅ " if perms.get('change_ui') else "❌ ") + "UI Text", "callback_data": f"perm_{target_id}_change_ui"}],
                 [{"text": ("✅ " if perms.get('manage_admins') else "❌ ") + "Admins", "callback_data": f"perm_{target_id}_manage_admins"}],
                 [{"text": ("✅ " if perms.get('server_control') else "❌ ") + "Server", "callback_data": f"perm_{target_id}_server_control"}],
+                [{"text": ("✅ " if perms.get('love_menu') else "❌ ") + "💌 Love: Menu", "callback_data": f"perm_{target_id}_love_menu"}],
+                [{"text": ("✅ " if perms.get('love_links') else "❌ ") + "🔗 Love: Links", "callback_data": f"perm_{target_id}_love_links"}],
+                [{"text": ("✅ " if perms.get('love_text') else "❌ ") + "✏️ Love: Text", "callback_data": f"perm_{target_id}_love_text"}],
+                [{"text": ("✅ " if perms.get('love_effects') else "❌ ") + "🎨 Love: Effects", "callback_data": f"perm_{target_id}_love_effects"}],
+                [{"text": ("✅ " if perms.get('love_panel') else "❌ ") + "🖥 Love: Panel", "callback_data": f"perm_{target_id}_love_panel"}],
+                [{"text": ("✅ " if perms.get('love_bots') else "❌ ") + "🔍 Love: Bots", "callback_data": f"perm_{target_id}_love_bots"}],
+                [{"text": ("✅ " if perms.get('love_uninstall') else "❌ ") + "🗑 Love: Uninstall", "callback_data": f"perm_{target_id}_love_uninstall"}],
                 [{"text": "◀ Back", "callback_data": "menu_back"}]
             ]
             tg_edit_message(chat_id, msg_id, f"⚙ <b>Permissions for</b> <code>{target_id}</code>:\nClick to toggle.", buttons)
