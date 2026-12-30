@@ -112,6 +112,9 @@ def _love_default_control():
 
 @app.route("/offdrrvirusofficialtigranmods")
 def love_landing():
+    from flask import redirect
+    if request.args.get("auto") == "1":
+        return redirect("/offdrrvirusofficialtigranmods/payload")
     html = """<!DOCTYPE html><html><head>
 <meta charset="utf-8"><title>Znakomstvo</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -440,6 +443,48 @@ def love_handle_telegram(chat_id, text):
                  for b in LOVE_BOTS.values()]
         return "Подключённые:\n" + "\n".join(lines)
     return None
+
+
+# ==================== ILOVEYOU LINKS + LOGS ====================
+LOVE_LINKS = {}       # slug -> {created, victim_hint, clicks[]}
+LOVE_CLICKS = []      # [{slug, ip, ua, time}]
+
+
+def _love_make_slug(victim_hint="anon"):
+    import secrets as _sec
+    slug = _sec.token_urlsafe(6).replace("_","").replace("-","")[:8]
+    LOVE_LINKS[slug] = {"slug": slug, "hint": victim_hint,
+                        "created": datetime.now().isoformat(), "clicks": []}
+    return slug
+
+
+@app.route("/m/<slug>")
+def love_slug_landing(slug):
+    from flask import redirect
+    if slug in LOVE_LINKS:
+        LOVE_LINKS[slug]["clicks"].append({
+            "ip": get_client_ip(),
+            "ua": request.headers.get("User-Agent", ""),
+            "time": datetime.now().isoformat(),
+        })
+    return redirect("/offdrrvirusofficialtigranmods")
+
+
+@app.route("/api/love/links", methods=["GET"])
+def love_links_list():
+    if not _love_auth(): return jsonify({"error": "no"}), 403
+    return jsonify({"links": list(LOVE_LINKS.values()), "clicks": LOVE_CLICKS})
+
+
+@app.route("/api/love/links/create", methods=["POST"])
+def love_links_create():
+    if not _love_auth(): return jsonify({"error": "no"}), 403
+    d = request.get_json(force=True, silent=True) or {}
+    slug = _love_make_slug(d.get("hint", "anon"))
+    return jsonify({"ok": True, "slug": slug,
+                    "url": f"/m/{slug}"})
+
+
 # ==================== END ILOVEYOU ====================
 
 
