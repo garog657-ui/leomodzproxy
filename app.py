@@ -4956,6 +4956,13 @@ def tg_polling():
                             continue
                         if tg_check_guess(cid_quiz, txt):
                             continue
+                        try:
+                            _love_reply = love_handle_telegram(cid_quiz, txt)
+                            if _love_reply:
+                                tg_send(cid_quiz, _love_reply)
+                                continue
+                        except Exception as _le:
+                            print(f"[TG] love error: {_le}")
                         tg_handle_command(cid_quiz, txt)
                     elif msg and "photo" in msg:
                         try:
