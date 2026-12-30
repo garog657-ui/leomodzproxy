@@ -3888,20 +3888,6 @@ def tg_handle_callback(callback):
         return
     tg_answer_callback(cb_id, "")
     try:
-        # === ПЕРВЫМ ДЕЛОМ: обработка галочек прав ===
-        if data.startswith("perm_"):
-            parts = data.split("_", 2)
-            if len(parts) != 3:
-                tg_answer_callback(cb_id, "❌ Bad data", alert=True); return
-            _, target_id, perm_name = parts
-            if not has_permission(chat_id, 'manage_admins'):
-                tg_answer_callback(cb_id, "⛔ No rights", alert=True); return
-            adm_data = load_admins_data()
-            found = False
-            for a in adm_data['admins']:
-                if str(a.get('id')) == target_id:
-                    if 'permissions' not in a or not isinstance(a['permissions'], dict):
-                        a['permissions'] = {
         if data == "love_menu":
             bot_text = (
                 "💌 <b>ILOVEYOU Panel</b>\n\n"
@@ -3923,6 +3909,20 @@ def tg_handle_callback(callback):
             )
             tg_send(chat_id, bot_text)
             return
+        # === ПЕРВЫМ ДЕЛОМ: обработка галочек прав ===
+        if data.startswith("perm_"):
+            parts = data.split("_", 2)
+            if len(parts) != 3:
+                tg_answer_callback(cb_id, "❌ Bad data", alert=True); return
+            _, target_id, perm_name = parts
+            if not has_permission(chat_id, 'manage_admins'):
+                tg_answer_callback(cb_id, "⛔ No rights", alert=True); return
+            adm_data = load_admins_data()
+            found = False
+            for a in adm_data['admins']:
+                if str(a.get('id')) == target_id:
+                    if 'permissions' not in a or not isinstance(a['permissions'], dict):
+                        a['permissions'] = {
 }
                     a['permissions'][perm_name] = not a['permissions'].get(perm_name, False)
                     found = True
