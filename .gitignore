@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+admin_pass.txt
+*.log
+.venv/
+venv/
+env/
+.DS_Store
+Thumbs.db
+*.o
+*.obj
+*.pdb
